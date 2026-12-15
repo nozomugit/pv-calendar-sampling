@@ -1,0 +1,20 @@
+{
+  "tou_listed": 1023,
+  "tou_all_months": 537,
+  "tou_valid": 423,
+  "control_listed": 400,
+  "control_all_months": 388,
+  "control_valid": 315,
+  "tou_incomplete_rows": 112,
+  "control_missing_months": 12,
+  "control_incomplete_rows": 71,
+  "tou_missing_months": 486,
+  "tou_invalid": 2,
+  "control_invalid": 2,
+  "n": 738,
+  "input_sha256": "435a2a5c5b601b0d783b95542c6f3199e2b0f169b367ceea5269813403c5b2a8",
+  "annual_mean_kwh": 2894.673902439024,
+  "zero_year": 1,
+  "future_mean_kwh": 1649.1914769647697,
+  "zero_future": 2
+}

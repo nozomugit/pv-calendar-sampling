@@ -1,0 +1,7 @@
+*.npy
+*.npz
+*.zip
+__pycache__/
+grid/raw/
+grid/tokyo_hourly.csv
+grid/tokyo_half_hourly.csv

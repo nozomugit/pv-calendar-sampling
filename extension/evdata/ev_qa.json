@@ -1,0 +1,43 @@
+{
+  "source": "https://data.london.gov.uk/download/2y5k8/c869f8ac-33d3-4cf9-bf28-d89c61bbc7a2/EV%20Load%20Profiles.zip",
+  "md5": "66f6c8c234730c875c7b33c7dc4db2db",
+  "csv_count": 70,
+  "raw_rows": 3595744,
+  "meters_with_power_and_energy": 55,
+  "nonempty_files": 66,
+  "prefilter_power_min_raw": 1,
+  "prefilter_n_voltage_current_power": 25301,
+  "prefilter_median_power_raw": 3.507,
+  "prefilter_median_apparent_power_va": 3571.567408,
+  "prefilter_n_energy_power": 102557,
+  "prefilter_median_minutes": 10.016528925619834,
+  "calendar_meter_days": 22051,
+  "complete_qc_days": 16759,
+  "meters_any_complete_day": 54,
+  "valid_meter_days": 15650,
+  "valid_meters": 48,
+  "first_date": "2013-04-03",
+  "last_date": "2014-06-02",
+  "days_per_meter_min_median_max": [
+    126.0,
+    355.5,
+    402.0
+  ],
+  "zero_kwh_days": 2515,
+  "below_half_kwh_days": 8593,
+  "mean_kwh": 3.462720958466454,
+  "mean_kwh_equal_meter": 3.4783945137403456,
+  "daily_kwh_p50_p90_max": [
+    0.15649999999999997,
+    11.657200000000001,
+    37.498
+  ],
+  "half_hour_peak_kwh": 3.6450000000000005,
+  "fraction_0900_1600": 0.22112854684462718,
+  "active_intervals_ge1kw": 96536,
+  "median_energy_to_power_ratio": 1.0016528925619836,
+  "current_voltage_pairs": 23270,
+  "median_apparent_to_power": 1.0190863406032586,
+  "median_current_a": 14.954,
+  "median_voltage_v": 241.205
+}
