@@ -7,3 +7,5 @@ ICP_figure.png
 __pycache__/
 .venv/
 *.log
+calendar.png
+portfolios.png

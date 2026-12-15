@@ -2,6 +2,17 @@
 
 This package reproduces a comparison of 30-day demand samples for household and portfolio photovoltaic (PV) capacity decisions. The analysis uses public Australian meter data. Electric vehicle (EV) charging and prices are scenarios. The release excludes original meter files, household-level predictions, the intermediate data array and private records. Portfolio results pool eligible postcode groups.
 
+## Main finding
+
+For the central ridge model, the reduction in annual loss from spreading one 30-day block over 30 separate dates fell from 1.80 to 0.80 CU per home when both schedules also included a prior 12-month consumption total. The difference in the two gains was 1.00 CU (paired 95% interval 0.33 to 1.34). These are scenario estimates for one evaluation year. The comparison with annual totals is exploratory.
+
+| Prior consumption total | One 30-day block | Five six-day blocks | Thirty single days | Gain from one to thirty blocks (95% interval) |
+|---|---:|---:|---:|---:|
+| Unavailable | 9.27 | 7.79 | 7.47 | 1.80 (1.08 to 2.64) |
+| Available | 8.21 | 7.56 | 7.41 | 0.80 (0.42 to 1.67) |
+
+Values are mean annual losses or reductions in loss in CU per home. The main intervals use 2,000 postcode draws with model refitting. See [household estimates](outputs/refit.csv), [pooled results](outputs/municipal.csv), [other models](outputs/bill_models.csv), [portfolio comparisons](outputs/municipal_contrasts.csv) and [retrieval fees](outputs/retrieval.csv). The two annual totals below are divided by the corresponding numbers of half-hours to give means. This constant scaling cancels during standardisation.
+
 ## Reproduction
 
 The tested environment used Linux, Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0, pandas 2.2.3, scikit-learn 1.8.0 and Matplotlib 3.10.8. Use a system supporting the multiprocessing `fork` method for the four workers in `tree.py`. Run these commands in the directory containing `run.sh`.
@@ -13,7 +24,7 @@ python -m pip install -r requirements.txt
 bash run.sh
 ```
 
-The run replaces generated files in `outputs/` and writes `ICP_figure.png`. Keep a copy of reference results before rerunning. The script sets the time locale to C and limits OpenMP and OpenBLAS to one thread per process. Leave Python assertions enabled. Small numerical differences can arise across platforms.
+The run replaces generated files in `outputs/` and writes `ICP_figure.png`, `calendar.png` and `portfolios.png`. Keep a copy of reference results before rerunning. The script sets the time locale to C and limits OpenMP and OpenBLAS to one thread per process. Leave Python assertions enabled. Small numerical differences can arise across platforms.
 
 ### Input archives
 
@@ -40,11 +51,11 @@ The central scenario adds 2 kW from 11:00 to 13:00 daily. Import and export pric
 | Thirty circular single days | 7.466 | 2.568 |
 | Full year | 7.017 | 2.414 |
 
-Mean optimal benefit is 290.709 CU per home. The paired one-block minus 30-block contrast is 1.803 CU (95% interval 1.155–2.532). The heterogeneous EV scenario averages 20 simulations and yields a contrast of 3.031 CU. The Japanese price sensitivity applies yen-denominated assumptions to the same Australian traces.
+Mean optimal benefit is 290.709 CU per home. The paired one-block minus 30-block contrast is 1.803 CU. Its 95% interval is 1.082–2.644 with refitting and 1.155–2.532 conditional on the original predictions. The heterogeneous EV scenario averages 20 simulations and yields a contrast of 3.031 CU. The Japanese price sensitivity applies yen-denominated assumptions to the same Australian traces.
 
 - **Circular calendars.** For J blocks, start block j at floor(365j/J), starting from j = 0. Rotate all blocks by the same offset modulo 365. Each block lasts 30/J days. Average the distinct rotations, numbering 365 for J = 1 and 73 each for J = 5 and 30. A boundary crossing selects both ends of the same archived year.
 - **Other calendars.** The 336 non-wrapping 30-day windows average 9.100 CU. June is the final observed month. The fixed spread takes floor(364j/29) for j = 0 through 29. It yields 7.329 CU, compared with 10.731 for June. These two fixed schedules are separate from rotation averages.
-- **Intervals.** Average over calendars within each household first. Resample whole postcodes with replacement 10,000 times, using the same draw for both policies. The intervals condition on fitted predictions and the single evaluation year.
+- **Conditional intervals.** Average over calendars within each household first. Resample whole postcodes with replacement 10,000 times, using the same draw for both policies. The intervals condition on fitted predictions and the single evaluation year.
 - **Seeds.** Postcode resampling uses 71, random dates 57, shuffled household splits 42, Extra Trees 22, random daily start times 109 and solver tests 24. Heterogeneous EV scenarios use 2027 through 2046.
 
 ## Output guide
@@ -68,3 +79,26 @@ In `season.py`, `raw` fits on the selected dates. The `same_year` and `previous_
 The primary comparison uses 365 equally weighted starting dates for one circular block and 73 distinct rotations for each of the five-block and 30-block designs. The two schedules that refer to June and the fixed spread are separate estimands. The full-year model uses the same three features and the same training folds. The hindsight benchmark optimises realised net benefit within the feasible capacity grid. The sensitivity subgroup mask follows the published Ratnam cohort in the source customer order, restricted to complete cases.
 
 In the Japanese price sensitivity, the monthly energy charge follows [TEPCO Energy Partner, Metered Lighting B](https://www.tepco.co.jp/ep/private/plan/chargelist01.html). The installation, maintenance and export assumptions follow the [February 2026 procurement price opinion](https://www.meti.go.jp/shingikai/santeii/20260205_report.html). A 3% annual discount rate and a repeated 20-year profile are modelling assumptions. The exercise uses Australian meter records throughout.
+
+## Extended analyses
+
+The complete workflow ends with four scripts. After a full run the revised figures are `calendar.png` and `portfolios.png`. The original, shorter analysis is retained at commit [6f1a85eb](https://github.com/nozomugit/pv-calendar-sampling/tree/6f1a85eb2f7ba62ab2ce5f66c07756d07df40521).
+
+- `municipal.py` evaluates independent selections and integer allocations over identical rotations, adds the annual consumption predictor to competing designs, applies a common full-year fit to alternative test windows and calculates the fee at which each within-year schedule minimises loss plus data retrieval cost. The vectorised allocation is checked against fixed-calendar results and the unconstrained household optimum.
+- `refit.py` resamples 100 postcodes with replacement 2,000 times (seed 71), keeping each postcode in its original fold. Each draw uses common multiplicities across designs and folds for standardisation, fitting and scoring. It checks weighted predictions and loss against literal row duplication. The paired intervals in `outputs/refit.csv` include model refitting. They are the primary household intervals in the revised analysis. In contrast, the 10,000-draw intervals above and the portfolio intervals below condition on fitted predictions. Neither procedure resamples weather years.
+- `bill_models.py` compares one and 30 blocks under several learners and feature sets. Annual demand, where supplied, is added to both designs. This step uses four worker processes and can take several minutes.
+- `programme_figures.py` plots loss across calendar rotations and the gain from dispersal in the same 156 participants under different shared capacity limits.
+
+### Reading the additional results
+
+| CSV under `outputs/` | Interpretation |
+|---|---|
+| `municipal.csv` | Mean annual optimal benefit and loss. The label `all` indicates 299 independent homes. The other rows describe the same 156 homes grouped in 19 postcodes. The shared ceiling is the stated allowance in kW times each portfolio's size. An allowance of 8 reproduces separate household decisions because the largest individual system is 8 kW. |
+| `municipal_contrasts.csv` | Policy loss minus reference loss, averaged over homes. Each portfolio resample draws 19 entire portfolios and divides by the number of participants in the draw. Rows labelled “minus 8” give differences in the same contrast relative to no shared ceiling. |
+| `bill_effect.csv` | One-block loss minus 30-block loss without a total, less the same gap with prior annual consumption. The total is gross consumption reconstructed from meters. It can differ from net imports on a bill. |
+| `fixed_fit.csv` | Training uses all year-one dates in every model. Input at evaluation varies by calendar. |
+| `retrieval.csv` | The no-crossing subset treats each block as one request. For each of eight block counts, total cost equals its mean loss plus its count times the assumed annualised per-home fee. Thresholds come from pairwise intersections. Empty endpoints denote a design never attaining the minimum. Fees are scenarios. |
+| `refit.csv` | Original estimates, mean across bootstrap replicates and 95% percentile intervals. The row `interaction` is the paired difference in calendar gains. |
+| `bill_models.csv` | Model-specific calendar gains, interactions and fixed-prediction intervals. “Two means” drops the standard deviation. |
+
+A numeric label 1, 5 or 30 denotes the number of blocks dividing 30 days. `Bill+` adds the prior 12-month total. `Two sums` uses only the annual consumption total and the annual 09:00–16:00 subtotal. These are evaluated separately from the fixed endpoint schedule `Spread`. The comparison of data requests is exploratory, conditional on the study region and years. No prices for accessing actual customer records were observed.
