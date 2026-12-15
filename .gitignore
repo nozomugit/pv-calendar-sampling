@@ -1,0 +1,9 @@
+# Downloaded meter archives and derived household data
+*.zip
+*.npy
+*.npz
+# Locally rendered chart and interpreter state
+ICP_figure.png
+__pycache__/
+.venv/
+*.log
