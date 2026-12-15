@@ -4,7 +4,7 @@ This package reproduces a comparison of 30-day demand samples for household and 
 
 ## Main finding
 
-For the central ridge model, the reduction in annual loss from spreading one 30-day block over 30 separate dates fell from 1.80 to 0.80 CU per home when both schedules also included a prior 12-month consumption total. The difference in the two gains was 1.00 CU (paired 95% interval 0.33 to 1.34). These are scenario estimates for one evaluation year. The comparison with annual totals is exploratory.
+For the central ridge model, the reduction in annual loss from spreading one 30-day block over 30 separate dates fell from 1.80 to 0.80 CU per home when both schedules also included a prior 12-month consumption total. The difference in the two gains was 1.00 CU (paired 95% interval 0.33 to 1.34). In an exploratory check dropping the sampled all-hour mean, the difference shrank to 0.18 CU (−0.17 to 0.72). The value of the annual total depends on which predictors already represent household demand. These are scenario estimates for one evaluation year. The comparison with annual totals is exploratory.
 
 | Prior consumption total | One 30-day block | Five six-day blocks | Thirty single days | Gain from one to thirty blocks (95% interval) |
 |---|---:|---:|---:|---:|
@@ -12,6 +12,14 @@ For the central ridge model, the reduction in annual loss from spreading one 30-
 | Available | 8.21 | 7.56 | 7.41 | 0.80 (0.42 to 1.67) |
 
 Values are mean annual losses or reductions in loss in CU per home. The main intervals use 2,000 postcode draws with model refitting. See [household estimates](outputs/refit.csv), [pooled results](outputs/municipal.csv), [other models](outputs/bill_models.csv), [portfolio comparisons](outputs/municipal_contrasts.csv) and [retrieval fees](outputs/retrieval.csv). The two annual totals below are divided by the corresponding numbers of half-hours to give means. This constant scaling cancels during standardisation.
+
+### Additional comparisons
+
+- The [fixed-date experiment](outputs/pairs.csv) compares the final month (June, 10.73 CU) with 30 fixed dates spanning the fiscal year (7.33 CU). The 3.40 CU gain is specific to those schedules. In the same central case, [full-year ridge](outputs/design.csv) lost 7.02 CU with three features and 8.40 CU with 63 features. The latter adds 48 means by time of day and the three original statistics for each of four consecutive segments of 92, 91, 91 and 91 days. Both use penalty 10.
+- In [relative_change.csv](outputs/relative_change.csv) each paired draw contributes 100 × (1 − gain with annual consumption / gain without it). The unbilled gain was positive in all 2,000 draws. The bootstrap median was 48.6%, with a 95% percentile interval of 22.2% to 70.2%. The original estimate was 55.5%.
+- In [omit_sample_mean.csv](outputs/omit_sample_mean.csv) ridge keeps only the daytime mean and the standard deviation of daily demand, with and without annual consumption. All four designs and their original counterparts use identical resampled folds. The row labelled interaction is the fall in the gain from spreading the dates. The last row subtracts this interaction from the three-feature result. A mean from 30 days need not equal the mean from the entire year.
+- [Illustrative fees](outputs/fee_examples.csv) give the lowest-cost block count among the eight candidates and its frequency of being cheapest in 10,000 paired postcode resamples. The fee and fitted predictions are held fixed. Table 2 uses these results. [Paired differences](outputs/within_year_contrasts.csv) compare losses before fees. Exact intersections in retrieval.csv are arithmetic results for this sample. They are not estimated fees or precise policy cutoffs.
+- Ratnam et al. (2017, Table 4) include 54 customers. Their Section 3.4 documents one incomplete record. The mask in planning.py encodes the published cohort before the common complete-case filter. The 53 usable homes occupy 28 postcodes, as checked by assertions.
 
 ## Reproduction
 
@@ -76,7 +84,7 @@ In `season.py`, `raw` fits on the selected dates. The `same_year` and `previous_
 
 ### Interpretation and provenance
 
-The primary comparison uses 365 equally weighted starting dates for one circular block and 73 distinct rotations for each of the five-block and 30-block designs. The two schedules that refer to June and the fixed spread are separate estimands. The full-year model uses the same three features and the same training folds. The hindsight benchmark optimises realised net benefit within the feasible capacity grid. The sensitivity subgroup mask follows the published Ratnam cohort in the source customer order, restricted to complete cases.
+The primary comparison uses 365 equally weighted starting dates for one circular block and 73 distinct rotations for each of the five-block and 30-block designs. The two schedules that refer to June and the fixed spread are separate estimands. The full-year model uses the same three features and the same training folds. The hindsight benchmark optimises realised net benefit within the feasible capacity grid. The sensitivity analysis filters the published Ratnam cohort to complete cases after selection by source customer index.
 
 In the Japanese price sensitivity, the monthly energy charge follows [TEPCO Energy Partner, Metered Lighting B](https://www.tepco.co.jp/ep/private/plan/chargelist01.html). The installation, maintenance and export assumptions follow the [February 2026 procurement price opinion](https://www.meti.go.jp/shingikai/santeii/20260205_report.html). A 3% annual discount rate and a repeated 20-year profile are modelling assumptions. The exercise uses Australian meter records throughout.
 

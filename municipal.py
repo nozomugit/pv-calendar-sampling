@@ -7,7 +7,7 @@ All rotations of a design are applied to all homes on the same dates.
 import numpy as np
 import pandas as pd
 
-from common import I, O, F, Y, pc, predict, calendars, features, diff
+from common import B, I, O, F, Y, pc, predict, calendars, features, diff
 
 fee = 160 * np.arange(9)
 truth = Y["day"][2] - fee
@@ -236,11 +236,15 @@ print(effect)
 # A per-request fee f gives expected total cost loss + J*f. The intersection
 # of all pairwise inequalities gives the range over which each J is cheapest.
 frontiers = []
+fee_examples = []
+fee_contrasts = []
 for has_bill in (False, True):
     mean = {}
     count = {}
+    by_home = {}
     for j in (1, 2, 3, 5, 6, 10, 15, 30):
         all_losses = []
+        losses_by_date = []
         for wdays in calendars(j):
             if np.any(np.diff(wdays.reshape(j, -1), axis=1) < 0):
                 continue
@@ -248,9 +252,29 @@ for has_bill in (False, True):
             if has_bill:
                 x = np.concatenate([F["Total"], x], axis=-1)
             chosen = (predict(x, Y["day"]) - fee).argmax(axis=1)
-            all_losses.append(np.mean(truth.max(1) - truth[I, chosen]))
+            errors = truth.max(1) - truth[I, chosen]
+            all_losses.append(np.mean(errors))
+            losses_by_date.append(errors)
+        by_home[j] = np.mean(losses_by_date, axis=0)
         count[j] = len(all_losses)
         mean[j] = np.mean(all_losses)
+    # Average schedules within each home, then use the same postcode
+    # resample for all candidate designs. Fitted predictions stay fixed.
+    blocks = np.array(sorted(mean))
+    panel = np.column_stack([by_home[j] for j in blocks])
+    np.testing.assert_allclose(panel.mean(0), [mean[j] for j in blocks], atol=1e-10)
+    draws = B @ panel
+    for price in (0., 0.02, 0.05, 0.10, 0.20, 0.50, 1.00):
+        costs = panel.mean(0) + blocks * price
+        best, second = np.argsort(costs, kind="stable")[:2]
+        chosen_in_draw = (draws + blocks * price).argmin(1)
+        fee_examples.append([
+            int(has_bill), price, blocks[best], costs[best],
+            blocks[second], costs[second] - costs[best],
+            np.mean(chosen_in_draw == best), len(draws),
+        ])
+    for x, y in [(15, 10), (30, 5), (5, 1)]:
+        fee_contrasts.append([int(has_bill), x, y, *diff(by_home[x] - by_home[y])])
     for j in mean:
         lower = max([0.0] + [(mean[j] - mean[k]) / (k - j) for k in mean if k > j])
         upper = min([np.inf] + [(mean[k] - mean[j]) / (j - k) for k in mean if k < j])
@@ -285,6 +309,15 @@ frontier = pd.DataFrame(
 )
 frontier.to_csv(O / "retrieval.csv", index=False)
 print(frontier)
+examples = pd.DataFrame(fee_examples, columns=[
+    "annual_total", "fee", "blocks", "cost", "runner_up",
+    "margin", "share_minimal", "replicates",
+])
+examples.to_csv(O / "fee_examples.csv", index=False)
+print(examples.to_string(index=False))
+pd.DataFrame(fee_contrasts, columns=[
+    "annual_total", "first_blocks", "second_blocks", "difference", "lo", "hi",
+]).to_csv(O / "within_year_contrasts.csv", index=False)
 
 # Isolate calendar changes at prediction time: use one common full-year fit
 # in each training fold. Only the held-out input window changes.

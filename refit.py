@@ -79,9 +79,11 @@ def weighted_predictions(a, b, w, size, y, mean_y):
     return net
 
 
-def calendar_score(w, folds, weights, with_bill=False, check=False):
+def calendar_score(w, folds, weights, with_bill=False, check=False, omit_mean=False):
     """Get the original and all refitted bootstrap mean regrets at one offset."""
     x = features(w)
+    if omit_mean:
+        x = x[:, :, 1:]  # keep the daytime mean and SD of daily totals
     if with_bill:
         x = np.concatenate([F["Total"], x], axis=-1)
     totals = np.zeros(len(weights))
@@ -115,17 +117,28 @@ def main():
     designs["Full"] = [W["Full"]]
     for j in ("1", "30"):
         designs["Bill+" + j] = designs[j]
+    # Run all four counterfactuals with the same weights and same folds.
     results = {}
-    # Threads share the public data arrays and bootstrap matrices in memory.
+    alternative = {}
     with ThreadPoolExecutor(max_workers=3) as workers:
-        for label, windows in designs.items():
-            def run_index(i):
-                return calendar_score(windows[i], folds, weights,
-                                      with_bill=label.startswith("Bill+"),
-                                      check=i in (0, len(windows) - 1))
-            v = np.mean(list(workers.map(run_index, range(len(windows)))), axis=0)
-            results[label] = v
-            print(label, len(windows), v[0], flush=True)
+        for omit_mean in (False, True):
+            for label, windows in designs.items():
+                if omit_mean and label not in ("1", "30", "Bill+1", "Bill+30"):
+                    continue
+
+                def run_index(i):
+                    return calendar_score(
+                        windows[i], folds, weights,
+                        with_bill=label.startswith("Bill+"),
+                        check=i in (0, len(windows) - 1), omit_mean=omit_mean,
+                    )
+
+                # Materialise all jobs before moving to the next label.
+                v = np.mean(list(workers.map(run_index, range(len(windows)))), axis=0)
+                output = alternative if omit_mean else results
+                output[label] = v
+                print("omit mean" if omit_mean else "base", label, len(windows),
+                      v[0], flush=True)
 
     np.testing.assert_allclose(
         [results[x][0] for x in ("1", "5", "30", "Full", "Bill+1", "Bill+30")],
@@ -137,6 +150,38 @@ def main():
                  ("Bill+1", "Bill+30")]:
         results[a + "-" + b] = results[a] - results[b]
     results["interaction"] = results["1-30"] - results["Bill+1-Bill+30"]
+    # How much does the annual-total interaction change when the
+    # sample's all-hour mean is removed from both competing calendars?
+    alternative["gain"] = alternative["1"] - alternative["30"]
+    alternative["gain_with_total"] = alternative["Bill+1"] - alternative["Bill+30"]
+    alternative["interaction"] = alternative["gain"] - alternative["gain_with_total"]
+    alternative["base_minus_alternative"] = (
+        results["interaction"] - alternative["interaction"]
+    )
+    feature_rows = []
+    for label, v in alternative.items():
+        low, med, high = np.quantile(v[1:], [0.025, 0.5, 0.975])
+        feature_rows.append([label, v[0], med, low, high, REPLICATES, SEED])
+    ablation = pd.DataFrame(feature_rows, columns=[
+        "comparison", "estimate", "median", "lo", "hi", "replicates", "seed",
+    ])
+    ablation.to_csv(O / "omit_sample_mean.csv", index=False)
+    print(ablation.to_string(index=False))
+    # Relative attenuation is a paired statistic. Divide within each draw
+    # before computing quantiles. Do not divide separately computed medians.
+    gap = results["1-30"]
+    assert (gap > 0).all(), "Report denominator instability before interpreting ratios"
+    relative = 100 * results["interaction"] / gap
+    lower, median, upper = np.quantile(relative[1:], [0.025, 0.5, 0.975])
+    pct = pd.DataFrame([{
+        "estimate_pct": relative[0], "median_pct": median,
+        "lo_pct": lower, "hi_pct": upper,
+        "min_denominator": gap[1:].min(),
+        "nonpositive_denominators": int((gap[1:] <= 0).sum()),
+        "replicates": REPLICATES, "seed": SEED,
+    }])
+    pct.to_csv(O / "relative_change.csv", index=False)
+    print(pct.to_string(index=False))
     rows = []
     for label, v in results.items():
         lower, upper = np.quantile(v[1:], [0.025, 0.975])

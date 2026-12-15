@@ -3,13 +3,16 @@
 from common import *
 
 # Published subgroup from Ratnam et al. (2017), doi:10.1080/14786451.2015.1100196.
-# For the sensitivity run, use only complete cases in that published sample.
+# Table 4 contains 54 records. The paper retains one with 81 missing days.
+# Start from the published cohort and apply common.py's completeness filter.
 # Bit zero selects position one in the public source file's customer index.
 ratnam_mask = (
-    0x1000009000090280000022E6B0118808101118091020840329000C207100080006500083000
+    0x1000009000090280000022E6B0118808101118091020840329000C207100080006500083002
 )
 ratnam_subset = np.array([bool((ratnam_mask >> (int(i) - 1)) & 1) for i in ids])
+assert ratnam_mask.bit_count() == 54
 assert ratnam_subset.sum() == 53
+assert len(np.unique(pc[ratnam_subset])) == 28
 holder = {}
 summary = []
 pair = []
