@@ -26,7 +26,7 @@ for j in rotations:
     ]
 
 
-def allocation(v, actual, limit):
+def allocation(v, actual, limit, return_sizes=False):
     """Parallel exact integer allocation. v dimensions are calendar, home, size.
     Returns realised total value on each calendar, with ties resolved as in planning.py.
     """
@@ -48,13 +48,17 @@ def allocation(v, actual, limit):
     left = used.copy()
     val = np.zeros(m)
     check = np.zeros(m)
+    sizes = np.zeros((m, n), dtype=np.int8)
     for i in reversed(range(n)):
         k = path[i][np.arange(m), left]
+        sizes[:, i] = k
         val += actual[i, k]
         check += v[np.arange(m), i, k]
         left -= k
     np.testing.assert_allclose(check, d.max(1), rtol=1e-9, atol=1e-8)
     assert (left == 0).all()
+    if return_sizes:
+        return val, sizes
     return val
 
 
@@ -67,15 +71,26 @@ for cap in caps:
     vstar[cap] = np.array(
         [allocation(truth[g][None, :, :], truth[g], cap * len(g))[0] for g in groups]
     )
+audit_sizes = {}
+audit_predictions = {}
 for name, xs in schemes.items():
     pred = np.stack([predict(x, Y["day"]) - fee for x in xs])
     k = pred.argmax(-1)
     err = truth.max(1) - truth[I, k]
     independent[name] = err.mean(0)
     for cap in caps:
-        realised = np.stack(
-            [allocation(pred[:, g, :], truth[g], cap * len(g)) for g in groups]
-        )
+        if cap == 3 and (name.split("+")[-1] in ("1", "5", "30")
+                         or name in ("Total", "Two sums")):
+            # Retain these only in memory, for a paired comparison of assignments.
+            q = [allocation(pred[:, g, :], truth[g], cap * len(g), True)
+                 for g in groups]
+            realised = np.stack([v for v, _ in q])
+            audit_sizes[name] = [k for _, k in q]
+            audit_predictions[name] = pred[:, subset, :]
+        else:
+            realised = np.stack(
+                [allocation(pred[:, g, :], truth[g], cap * len(g)) for g in groups]
+            )
         losses = vstar[cap][:, None] - realised
         assert losses.min() > -1.0e-7
         if cap == 8:
@@ -88,6 +103,57 @@ for name, xs in schemes.items():
             np.testing.assert_allclose(
                 loss[cap, name].sum(), row.loss.item(), atol=1e-7
             )
+# Check that annual consumption reaches both training and evaluation.
+# Count a different allocation if any participant's chosen size changes.
+# Each distinct rotation receives equal weight. No household data are written.
+audit_rows = []
+for j in rotations:
+    a, b = str(j), f"Bill+{j}"
+    for plain, augmented in zip(schemes[a], schemes[b], strict=True):
+        assert plain.shape[-1] == 3 and augmented.shape[-1] == 4
+        np.testing.assert_array_equal(augmented[..., 1:], plain)
+        np.testing.assert_array_equal(augmented[..., :1], F["Total"])
+    assert np.max(np.abs(audit_predictions[a] - audit_predictions[b])) > 1e-6
+    pairs = list(zip(audit_sizes[a], audit_sizes[b], strict=True))
+    changes = np.stack([(u != v).sum(1) for u, v in pairs])
+    different = changes > 0
+    before = loss[3, a].sum() / len(subset)
+    after = loss[3, b].sum() / len(subset)
+    both_bind = np.stack([
+        (u.sum(1) == 3 * u.shape[1]) & (v.sum(1) == 3 * v.shape[1])
+        for u, v in pairs
+    ])
+    assert different.any()
+    assert changes.shape == (19, len(schemes[a]))
+    audit_rows.append([
+        j, len(schemes[a]), changes.size, different.sum(), both_bind.sum(),
+        len(subset) * changes.shape[1], changes.sum(), before, after, after - before,
+    ])
+allocation_audit = pd.DataFrame(audit_rows, columns=[
+    "blocks", "rotations", "portfolio_rotations", "changed_portfolio_rotations",
+    "both_bind", "home_rotations", "changed_home_rotations", "loss_sample",
+    "loss_with_annual", "change_in_loss",
+])
+allocation_audit.to_csv(O / "allocation_audit.csv", index=False)
+print(allocation_audit.to_string(index=False))
+
+# Count gains and losses from adding daytime demand to annual consumption.
+# Both allocations are constrained by the same participating portfolios.
+sizes_before, sizes_after = [
+    np.concatenate(audit_sizes[key], axis=1)[0] for key in ("Total", "Two sums")
+]
+delta = truth[subset, sizes_after] - truth[subset, sizes_before]
+np.testing.assert_allclose(delta.sum(), (loss[3, "Total"] - loss[3, "Two sums"]).sum())
+assert sizes_before.sum() == sizes_after.sum() == 3 * len(subset)
+pd.DataFrame([{
+    "homes": len(subset), "capacity_kw": sizes_before.sum(),
+    "kw_reallocated": np.maximum(sizes_after - sizes_before, 0).sum(),
+    "changed_sizes": (sizes_after != sizes_before).sum(),
+    "better": (delta > 1e-9).sum(), "worse": (delta < -1e-9).sum(),
+    "unchanged": (np.abs(delta) <= 1e-9).sum(),
+    "gain_total": delta.sum(), "gain_per_home": delta.mean(),
+}]).to_csv(O / "daytime_distribution.csv", index=False)
+
 # Average portfolios on a per-participant basis. Cluster resampling preserves group size.
 n = np.array(list(map(len, groups)))
 w = np.random.default_rng(71).multinomial(len(n), np.ones(len(n)) / len(n), size=10000)

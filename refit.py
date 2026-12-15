@@ -140,9 +140,9 @@ def main():
     rows = []
     for label, v in results.items():
         lower, upper = np.quantile(v[1:], [0.025, 0.975])
-        rows.append((label, v[0], v[1:].mean(), lower, upper, REPLICATES, SEED))
+        rows.append((label, v[0], v[1:].mean(), lower, upper, REPLICATES, SEED, np.median(v[1:])))
     summary = pd.DataFrame(rows, columns=[
-        "comparison", "estimate", "bootstrap_mean", "lo", "hi", "replicates", "seed"
+        "comparison", "estimate", "bootstrap_mean", "lo", "hi", "replicates", "seed", "bootstrap_median"
     ])
     summary.to_csv(O / "refit.csv", index=False)
     print(summary.to_string(index=False))

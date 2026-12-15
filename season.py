@@ -71,7 +71,7 @@ def fit(x, y):
 
 def score(w):
     x = features(w)
-    estimates = np.zeros((2, len(names), len(pc), 10))
+    estimates = np.zeros((2, len(names) + 1, len(pc), 10))
     for tr, te in folds:
         # Ratio of arithmetic means across training households only.
         # Applying it to the SD feature rescales its magnitude. The two-
@@ -82,6 +82,8 @@ def score(w):
             b = x[1, te, :m]
             reg = fit(a, target[tr])
             annual = fit(full[0, tr, :m], target[tr])
+            # The last slot keeps the full-year fit and applies no adjustment.
+            estimates[idx, -1, te] = annual(b)
             estimates[idx, 0, te] = reg(b)
             estimates[idx, 1, te] = annual(b * ratio[1, :m])
             estimates[idx, 2, te] = annual(b * ratio[0, :m])
@@ -212,3 +214,36 @@ print(
         index=["schedule", "features"], columns="method", values="wape_pct"
     ).round(3)
 )
+
+
+# Separate fitting on a full year from applying seasonal ratios.
+# Index -1 is the unadjusted test window scored under the same full-year fit.
+audit = []
+paired = []
+for idx, count in enumerate((2, 3)):
+    def observed(j, method):
+        return means["J" + str(j)][idx, method]
+
+    for label, method in [("window_fit", 0), ("full_fit", -1), ("adjusted", 1),
+                          ("adjusted_minus_window", 0), ("adjusted_minus_full", -1)]:
+        vals = [observed(j, method) for j in (1, 30)]
+        if label.startswith("adjusted_minus"):
+            vals = [observed(j, 1) - v for j, v in zip((1, 30), vals)]
+            for j, v in zip((1, 30), vals):
+                paired.append([count, j, label, *contrast(v[:, 0])])
+        one, thirty = [v[:, 0] for v in vals]
+        wapes = [100 * v[:, 1].sum() / energy[2].sum() for v in vals]
+        audit.append([count, label, one.mean(), thirty.mean(), *wapes,
+                      *contrast(one - thirty)])
+
+review = pd.DataFrame(audit, columns=[
+    "features", "comparison", "loss_1", "loss_30", "wape_1_pct", "wape_30_pct",
+    "gap", "gap_lo", "gap_hi",
+])
+review.to_csv(out / "season_fit.csv", index=False)
+print(review.to_string(index=False))
+checks = pd.DataFrame(paired, columns=[
+    "features", "blocks", "comparison", "adjusted_minus_baseline", "lo", "hi"
+])
+checks.to_csv(out / "season_paired.csv", index=False)
+print(checks.to_string(index=False))
