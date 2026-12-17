@@ -2,13 +2,19 @@
 
 This package reproduces a comparison of 30-day demand samples for household and portfolio photovoltaic (PV) capacity decisions. The analysis uses public Australian meter data. Electric vehicle (EV) charging and prices are scenarios. The release excludes original meter files, household-level predictions, the intermediate data array and private records. Portfolio results pool eligible postcode groups.
 
+## Household sizing with measured general consumption
+
+The [household analysis](household/README.md) starts from measured general load and adds no simulated charging in its main case. See [capacity choices](household/results/benchmarks.csv), [paired comparisons](household/results/pairs.csv), [matched sampling designs](household/results/calendar.csv) and [meter, charging and price checks](household/results/scenarios.csv). The earlier combined-load and midday-charging results below use a different scenario. Both sets of results are reproducible.
+
+Run `cd household && python verify.py` to check the new aggregate tables offline or `bash household/run.sh` from the repository root to rebuild them after installing the dependencies.
+
 ## Additional checks
 
 The [extension](extension/README.md) reproduces the two-year comparison, measured charging scenarios, Tokyo demand tests and purchase-emissions calculations. See [paired refits](extension/results/refit_impacts.csv), [the London unit audit](extension/evdata/ev_qa.json), [Tokyo forecast errors](extension/results/tokyo_demand.csv) and [the 10,000-draw emissions check](extension/results/carbon_precision.csv). The [conditional Tokyo sizing calculations](extension/README.md#supplementary-tokyo-scenario) use an assumed shared solar profile. They cannot validate residential PV sizes in Japan.
 
 Run `python extension/verify.py` for offline checks and `bash extension/run_extension.sh .` for a separate rebuild of the extension from this repository root after installing the dependencies below. The original run command covers the Australian baseline only.
 
-## Main finding
+## Earlier combined-load and midday-charging comparison
 
 For the central ridge model, the reduction in annual loss from spreading one 30-day block over 30 separate dates fell from 1.80 to 0.80 CU per home when both schedules also included a prior 12-month consumption total. The difference in the two gains was 1.00 CU (paired 95% interval 0.33 to 1.34). In an exploratory check dropping the sampled all-hour mean, the difference shrank to 0.18 CU (−0.17 to 0.72). The value of the annual total depends on which predictors already represent household demand. These are scenario estimates for one evaluation year. The comparison with annual totals is exploratory.
 
