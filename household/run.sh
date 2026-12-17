@@ -8,5 +8,6 @@ python profiles.py
 python scenarios.py
 python influence.py
 python sampling.py
+python resolution.py
 python verify.py
 python figure.py

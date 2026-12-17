@@ -1,6 +1,7 @@
 """Offline checks using only the published aggregate tables."""
 
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -110,6 +111,27 @@ for name, row in v.iterrows():
         eq(value(a) - value(c), row.gain)
 eq(v.loc["ad_minus_Ad", ["gain", "lo", "hi"]], [1.652187, 0.882239, 2.438718], 1e-6)
 eq(v.loc["AD_to_ADads30", ["gain", "lo", "hi"]], [0.117976, -0.406569, 1.491285], 1e-6)
+g = get("capacity_steps").set_index("step_kw")
+h = get("step_contrasts").set_index("contrast")
+eq(g.loss_A - g.loss_AD, g.gain)
+eq(g.loss_A - g.loss_replay, g.gap)
+eq(100 * g.gain / g.gap, g.pct_gap)
+eq(g.better + g.worse, g.changed)
+eq(100 * g.changed / g.homes, g.pct_changed)
+eq(g.net_total, g.gain * g.homes)
+eq(g.net_total, g.net_per_change * g.changed)
+eq(g.net_per_change, g.both_benefit_changed - g.annual_benefit_changed)
+eq([g.loc[1, "changed"], g.loc[1, "net_total"]], [r.changed, f.loc["all", "gain"]])
+eq(g.loc[1, ["gain", "gain_lo", "gain_hi"]], r[["gain", "lo", "hi"]])
+eq(g.loc[1, ["gap", "gap_lo", "gap_hi"]], p.loc[("A", "replay"), ["gain", "lo", "hi"]])
+eq(
+    g.loc[0.5, ["changed", "better", "worse", "gain", "gain_lo", "gain_hi"]],
+    [64, 46, 18, 2.75033443, 1.17141185, 5.33175167],
+)
+for field, contrast in [("gain", "gain"), ("pct_changed", "changed_percentage_points")]:
+    eq(g.loc[0.5, field] - g.loc[1, field], h.loc[contrast, "difference"])
+assert h.loc["gain", "lo"] < 0 < h.loc["gain", "hi"]
+assert h.loc["changed_percentage_points", "lo"] > 0
 print(
-    "PASS: household decisions, paired gains, alternative profiles, meter boundaries, prices, calendar comparisons, influence and energy accounts."
+    "PASS: capacity increments, household decisions, paired gains, alternative profiles, meter boundaries, prices, calendar comparisons, influence and energy accounts."
 )
