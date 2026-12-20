@@ -1,0 +1,6 @@
+*.zip
+*.npz
+*.npy
+*.so
+__pycache__/
+results/paired_draws.csv

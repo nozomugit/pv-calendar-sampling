@@ -2,6 +2,8 @@
 
 This directory is self-contained. It uses measured general consumption (GC) with no added electric vehicle load as the reference case. One sensitivity combines general consumption, controlled load and simulated midday charging. The year held out for scoring has already been explored. All comparisons are exploratory.
 
+For monthly totals, daytime subtotals, matched replay intervals, ridge sensitivity and selective requests, see the [incremental comparisons](increments/README.md). Run those from the increments subdirectory after installing the same requirements.
+
 ## Reproduce
 
 From this directory with Python 3.12 on Linux, use an isolated environment.
